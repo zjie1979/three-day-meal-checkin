@@ -13,10 +13,36 @@ function dayTabs(index,path='today',c=null){return `<div class="steps">${PLANS.m
 function reminder(ctx){return ctx?.future?'<p class="warning compact-warning">这一天尚未开始，可以预览；当天再如实打卡。</p>':'';}
 function emptyPage(){return `${title('还没有进行中的计划')}<p class="subtitle">从首页开始一次三日记录，原有记录仍在“记录”里。</p><a class="primary button-link section" href="#setup">开始一次计划</a>`;}
 function waterCount(d){return (d.waterChecks||[]).filter(Boolean).length;}
-function todayPage(parts){
-  const c=active();if(!c){const last=data.cycles.at(-1);return `${title('今天，轻轻记下。','正常饮食 → 5杯自制水＋晚餐 → 恢复均衡',null)}<article class="card hero"><p class="eyebrow">三日轻记</p><h2>一天一页，按实际记录。</h2><p>第二天：白天5杯自制水，晚餐约500大卡。没有减重承诺，不自动每三天循环。</p></article>${last?`<article class="card"><h2>${last.status==='complete'?'三日记录已完成':'本轮已停止'}</h2>${progress(last)}${link('cycle/'+last.id,'查看这轮记录',formatted(last.startDate)+' 开始')}</article>`:''}<a href="#setup" class="primary button-link section">开始三日记录</a><article class="card menu-card">${link('plan/0','先看三日安排')}${link('safety','健康与适用提醒')}</article><p class="note">只记录你选择的安排；不适时优先调整或停止。</p>`;}
+function quickWater(d,future){
+   return `<div class="cup-row">${d.waterChecks.map((on,k)=>`
+     <button data-water="${k}" aria-pressed="${on}" aria-label="第 ${k+1} 杯自制水" ${future?'disabled':''}>
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16l-2 18H6zM6 10q3-2 6 0t6 0"/></svg>
+       ${on?'✓':''}第${k+1}杯
+     </button>`).join('')}</div>`;
+ }
+ function dailyPanel(d,i,date){
+   const subtotals={water:0,dinner:0,other:0};
+   for(const f of d.meals)subtotals[f.slot]+=f.kcal;
+   const value=k=>d.meals.some(m=>m.slot===k)?Math.round(subtotals[k]*10)/10:'—';
+   const parts=i===1?`自制水 ${value('water')}　晚餐 ${value('dinner')}　其他 ${value('other')}`:`${d.checks.filter(Boolean).length} / 3 项已记录　·　${d.meals.length} 条饮食`;
+   return `<article class="card daily-panel">
+     <div><span>第${i+1}天 · 饮食记录</span><small>${formatted(date)}</small></div>
+     <strong>${d.meals.length?total(d):'—'}</strong> 大卡
+     <p>${parts}</p>
+   </article>`;
+ }
+ function todayPage(parts){
+  const c=active();if(!c){const last=data.cycles.at(-1);return `${title('三天的饮食记录','食物、饮品和身体感受，分天保存。',null)}<article class="card hero"><div class="three-mark"><span>01　均衡饮食</span><span>02　自制水与晚餐</span><span>03　恢复均衡</span></div><h2>按实际情况记录</h2><p>第二天：白天5杯自制水，晚餐约500大卡。没有减重承诺，不自动每三天循环。</p></article>${last?`<article class="card"><h2>${last.status==='complete'?'三日记录已完成':'本轮已停止'}</h2>${progress(last)}${link('cycle/'+last.id,'查看这轮记录',formatted(last.startDate)+' 开始')}</article>`:''}<a href="#setup" class="primary button-link section">开始三日记录</a><article class="card menu-card">${link('plan/0','先看三日安排')}${link('safety','健康与适用提醒')}</article><p class="note">只记录你选择的安排；不适时优先调整或停止。</p>`;}
   const i=parts[1]===undefined?Math.max(0,Math.min(2,elapsed(c.startDate))):dayIndex(parts[1]);ui.selected=i;const d=c.days[i];
-  return `${title('今天只看这一页。',formatted(dayDate(c.startDate,i)),null)}${dayTabs(i,'today',c)}<article class="card hero"><h2>${PLANS[i].title}</h2><p>${i===1?'配方和每杯容量由你决定；有热量的配料请另计。':i===0?'正常均衡饮食，晚饭后收餐；按身体情况调整。':'恢复正常均衡饮食，不补偿性多吃或再禁食。'}</p></article>${reminder({future:dayDate(c.startDate,i)>localDate()})}<article class="card menu-card">${i===1?link('water/1','5杯自制水逐杯打卡',`已记录 ${waterCount(d)} / 5 杯`,'◌'):''}${link('checkin/'+i,'当日打卡与归档',`${d.checks.filter(Boolean).length}/3 记录点${d.closed?' · 已归档':''}`)}${link('food/'+i,'饮食与热量',`${total(d)} 大卡 · ${d.meals.length} 条食物记录`)}${link('body/'+i,'体重与感受',d.weight===''?'体重可不填':d.weight+' kg')}</article>${progress(c)}<button class="quiet-button" id="stop-cycle">需要调整？停止这轮计划</button>`;
+  const date=dayDate(c.startDate,i),future=date>localDate();
+   return `<div class="day-view">${dayTabs(i,'today',c)}${dailyPanel(d,i,date)}${reminder({future})}
+     ${i===1?`<section class="card cup-box"><a href="#water/1"><b>自制水 · ${waterCount(d)} / 5 杯</b><span>查看明细 ›</span></a>
+     ${quickWater(d,future)}<p>点杯子可记录或取消，配料热量另记。按实际情况调整。</p></section>`:''}
+     <article class="card menu-card">
+     ${link('checkin/'+i,'当日打卡与归档',d.checks.filter(Boolean).length+'/3 记录点'+(d.closed?' · 已归档':''))}
+     ${link('food/'+i,'饮食与热量',d.meals.length+' 条记录 · 添加或修改')}
+     ${link('body/'+i,'体重与感受',d.weight===''?'体重可不填':d.weight+' kg · '+Number((d.weight*2).toFixed(2))+' 斤')}</article>
+     ${progress(c)}<button class="quiet-button" id="stop-cycle">需要调整？停止这轮计划</button></div>`;
 }
 function setupPage(){return `${title('开始一次计划','选第一天日期，完成三天后不自动重复。')}<article class="card start-panel"><form id="start-form"><label><span>第一天日期</span><input type="date" id="start-date" required value="${localDate()}" min="2020-01-01" max="2100-12-31"></label><label class="check-label"><input type="checkbox" id="eligibility" required><span>我已阅读<a href="#safety">健康与适用提醒</a>；知道这不是医疗处方，不适时应调整或停止。</span></label><button class="primary" ${storageBroken?'disabled':''}>开始三日记录</button></form></article><p class="warning compact-warning">约500大卡并非通用处方。未成年人、孕哺期、有进食障碍史者不应自行断食；疾病或用药情况需先由医生评估。</p>`;}
 function checkinPage(ctx){if(!ctx)return emptyPage();const {c,d,i,future}=ctx;return `${title('当日打卡','第'+(i+1)+'天 · 勾选表示已记录，不要求硬撑原安排。','today/'+i)}<article class="card check-card">${PLANS[i].checks.map((p,k)=>`<button class="check-row ${d.checks[k]?'checked':''}" data-check="${k}" aria-pressed="${d.checks[k]}" ${future?'disabled':''}><span class="check-box">${d.checks[k]?'✓':''}</span><span class="check-copy">${p[0]}<small>${p[1]}</small></span></button>`).join('')}</article>${i===1?`<p class="note">水杯已记录 ${waterCount(d)}/5；未喝完或调整方案，也可以如实记录和归档。</p>`:''}${reminder(ctx)}${progress(c)}<button class="primary section" id="close-day" ${future||d.closed?'disabled':''}>${d.closed?'这一天已归档':'归档这一天的记录'}</button><a class="secondary button-link section" href="#today/${i}">返回今日</a>`;}
@@ -28,7 +54,7 @@ function pager(page,count,build){return `<div class="pager"><a class="secondary 
 function historyPage(parts){const list=[...data.cycles].reverse(),pages=Math.max(1,Math.ceil(list.length/3)),p=Math.min(pages-1,Math.max(0,Number(parts[1])||0));return `${title('历史记录',`${list.length}轮计划 · 每页最多3轮`,null)}${list.length?list.slice(p*3,p*3+3).map(c=>`<article class="card">${link('cycle/'+c.id,formatted(c.startDate),`${c.status==='complete'?'三日已完成':c.status==='stopped'?'已停止':'进行中'} · ${c.days.filter(d=>d.closed).length}/3天已归档`)}</article>`).join(''):'<div class="empty"><p>还没有记录。</p></div>'}${pages>1?pager(p,pages,n=>'records/'+n):''}<article class="card menu-card">${link('backup','导出 / 导入备份','备份功能单独一页')}</article>`;}
 function cyclePage(parts){const c=data.cycles.find(x=>x.id===parts[1]);if(!c)return historyPage([]);return `${title('这一轮的记录',formatted(c.startDate)+' 开始','records')}${progress(c)}<article class="card menu-card">${c.days.map((d,i)=>link(`record/${c.id}/${i}`,`第${i+1}天 · ${PLANS[i].name}`,`${d.closed?'已归档':'未归档'} · ${total(d)}大卡${i===1?' · '+waterCount(d)+'/5杯水':''}`)).join('')}</article><p class="note">点某一天查看，不把三天明细堆在同一页。</p>`;}
 function recordPage(ctx){if(!ctx)return historyPage([]);const {c,d,i}=ctx;return `${title('第'+(i+1)+'天记录',formatted(dayDate(c.startDate,i)),`cycle/${c.id}`)}<article class="card"><h2>${PLANS[i].name}</h2><div class="chips"><span class="chip">${d.closed?'已归档':'未归档'}</span><span class="chip">${total(d)}大卡</span><span class="chip">${d.weight!==''?d.weight+'kg':'未记体重'}</span>${i===1?`<span class="chip">自制水 ${waterCount(d)}/5杯</span>`:''}</div>${d.note?`<p class="detail-note note preview-note">${escapeHtml(d.note.slice(0,160))}${d.note.length>160?'…':''}</p>`:'<p class="note">没有补充感受。</p>'}</article><article class="card menu-card">${link(`foods/${c.id}/${i}/0`,'查看食物明细',d.meals.length+'条，分页查看')}${link(`edit/${c.id}/${i}`,'更正体重 / 查看完整备注')}</article><p class="note">旧记录保持原状态，不因新版本自动重开计划。</p>`;}
-function foodsPage(ctx,parts){if(!ctx)return historyPage([]);const {c,d,i}=ctx,pages=Math.max(1,Math.ceil(d.meals.length/4)),p=Math.min(pages-1,Math.max(0,Number(parts[3])||0));const ongoing=c.id===data.activeId;return `${title('食物明细',`第${i+1}天 · 合计${total(d)}大卡 · ${d.meals.length}条`,ongoing?'food/'+i:`record/${c.id}/${i}`)}<article class="card food-list">${d.meals.length?d.meals.slice(p*4,p*4+4).map(m=>`<div class="meal-item"><div><strong>${escapeHtml(m.name)}</strong><small>${m.kcal} 大卡 · ${{water:'自制水',dinner:'晚餐',other:'其他'}[m.slot]||'未分类'}</small></div>${ongoing?`<button class="remove" data-remove="${escapeHtml(m.id)}">移除</button>`:''}</div>`).join(''):'<p class="note">还没有录入食物。</p>'}</article>${pages>1?pager(p,pages,n=>`foods/${c.id}/${i}/${n}`):''}${ongoing?`<a class="primary button-link section" href="#food/${i}">继续添加</a>`:''}`;}
+function foodsPage(ctx,parts){if(!ctx)return historyPage([]);const {c,d,i}=ctx,pages=Math.max(1,Math.ceil(d.meals.length/4)),p=Math.min(pages-1,Math.max(0,Number(parts[3])||0));const ongoing=c.id===data.activeId;return `${title('食物明细',`第${i+1}天 · 合计${total(d)}大卡 · ${d.meals.length}条`,ongoing?'food/'+i:`record/${c.id}/${i}`)}<article class="card food-list">${d.meals.length?d.meals.slice(p*4,p*4+4).map(m=>`<div class="meal-item"><div><strong>${escapeHtml(m.name)}</strong><small>${m.kcal} 大卡 · ${{water:'自制水',dinner:'晚餐',other:'其他'}[m.slot]||'未分类'}</small></div>${ongoing?`<div class="meal-buttons"><button data-change="${escapeHtml(m.id)}">修改</button><button class="remove" data-remove="${escapeHtml(m.id)}">移除</button></div>`:''}</div>`).join(''):'<p class="note">还没有录入食物。</p>'}</article>${pages>1?pager(p,pages,n=>`foods/${c.id}/${i}/${n}`):''}${ongoing?`<a class="primary button-link section" href="#food/${i}">继续添加</a>`:''}`;}
 function backupPage(){return `${title('记录备份','只处理本机文件，不上传到服务器。','records')}<article class="card"><h2>导出，给记录留一份备份。</h2><p class="subtitle">更换设备、浏览器或清理网站数据前，请先导出。备份可能含体重与饮食信息，请自行保管。</p><div class="button-row"><button class="primary" id="export">导出备份</button><button class="secondary" id="import">导入备份</button></div><input type="file" id="backup-file" accept="application/json,.json" class="hidden"><p class="note">导入只合并未出现的计划，同ID保留当前内容，不覆盖已有记录。</p>${storageBroken?'<button class="danger-button" id="export-raw">导出原始异常数据</button>':''}</article>`;}
 function aboutPage(){return `${title('使用说明','每个主题单独一页。',null)}<article class="card menu-card">${link('safety','健康与适用提醒')}${link('install','添加到 iPhone 主屏幕')}${link('privacy','本机数据与隐私')}${link('appinfo','固定布局与版本')}</article><p class="note">三日轻记是记录工具，不提供个体医疗处方。</p>`;}
 function infoPage(name){const content={safety:['健康与适用提醒',`<ul class="help-list"><li>约500大卡是所选方案参考，不是越少越好，不承诺减重。</li><li>未成年人、孕哺期、有进食障碍史者不应自行断食；疾病或降糖药等用药情况需先咨询医生，不自行停药。</li><li>明显不适时优先进食、停止计划，并按需就医，不为打卡硬撑。</li><li>自制水配方和容量尚未指定，不预设零热量，不为凑杯数强行喝水。</li></ul><a class="long-link" href="https://www.hopkinsmedicine.org/health/expert-qa/intermittent-fasting-what-is-it-and-how-does-it-work" target="_blank" rel="noopener noreferrer">医学中心风险说明 ↗</a>`],install:['添加到主屏幕','<ol class="help-list"><li>用 Safari 打开本应用；微信内先转到 Safari。</li><li>点分享，再点“添加到主屏幕”。</li><li>以后点主屏幕图标打开。</li></ol><p class="note">这是 PWA，不是 App Store 原生应用。首次联网加载后支持离线访问。</p>'],privacy:['本机数据与隐私','<p class="subtitle">公开的是应用代码，不是你的记录。饮食、体重和备注只保存在当前浏览器，没有登录、广告或数据上传接口。</p><p class="note">更新本版本不更换存储位置。清除网站数据、更换设备、浏览器或域名可能丢失或隔离记录，请先导出备份。</p><a class="secondary button-link section" href="#backup">打开备份页</a>'],appinfo:['固定布局与版本',`<p class="subtitle">固定头部和底部导航，内容区单独滚动。已设置页面缩放限制、手势拦截和16px输入字号；系统辅助放大可能覆盖网页限制。</p><p class="note">版本 ${VERSION} · 首页、打卡、水杯、饮食、体重等独立短页。三日结束不自动重复。</p>`]}[name];return `${title(content[0],'','about')}<article class="card">${content[1]}</article>`;}
@@ -44,7 +70,7 @@ function saveBody(ctx){const form=$('day-form');if(!form?.checkValidity()||!ctx)
 function saveDraft(ctx){const key=ctx.c.id+'-'+ctx.i;drafts[key]={name:$('meal-name').value,kcal:$('meal-kcal').value,slot:$('meal-slot').value};try{sessionStorage.setItem('threeDayMealDraft.v1',JSON.stringify(drafts));}catch(e){} }
 function download(content,name){const u=URL.createObjectURL(new Blob([content],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function bindPage(name,ctx,old){
-  if($('start-form'))$('start-form').onsubmit=e=>{e.preventDefault();const date=$('start-date').value;if(!validDate(date)||!$('eligibility').checked)return;const c={id:crypto.randomUUID(),startDate:date,status:'active',days:[newDay(),newDay(),newDay()]};if(transact(()=>{data.cycles.push(c);data.activeId=c.id;}))go('today/0');};
+  if($('start-form'))$('start-form').onsubmit=e=>{e.preventDefault();const date=$('start-date').value;if(!validDate(date)||!$('eligibility').checked)return;const c={id:crypto.randomUUID(),startDate:date,status:'active',days:[newDay(),newDay(),newDay()]};if(transact(()=>{data.cycles.push(c);data.activeId=c.id;}))go('today/'+Math.max(0,Math.min(2,elapsed(date))));};
   if($('stop-cycle'))$('stop-cycle').onclick=()=>{const c=active();if(c&&confirm('停止这轮计划？已有记录会保留，不必继续硬撑打卡。')&&transact(()=>{c.status='stopped';data.activeId=null;})){go('today');toast('已停止，记录已保留');}};
   document.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>{if(!ctx||ctx.future)return;if(transact(()=>{ctx.d.checks[Number(b.dataset.check)]=!ctx.d.checks[Number(b.dataset.check)];ctx.d.closed=false;}))render();});
   document.querySelectorAll('[data-water]').forEach(b=>b.onclick=()=>{const w=dayContext(1);if(!w||w.future)return;if(transact(()=>{w.d.waterChecks[Number(b.dataset.water)]=!w.d.waterChecks[Number(b.dataset.water)];}))render();});
@@ -53,7 +79,21 @@ function bindPage(name,ctx,old){
     ['meal-name','meal-kcal','meal-slot'].forEach(id=>$(id).oninput=()=>saveDraft(ctx));
     $('meal-form').onsubmit=e=>{e.preventDefault();if(!ctx||ctx.future)return;const name=$('meal-name').value.trim(),kcal=Number($('meal-kcal').value),slot=$('meal-slot').value;if(!name||!Number.isFinite(kcal)||kcal<0||kcal>10000||ctx.d.meals.length>=200)return;if(transact(()=>ctx.d.meals.push({id:crypto.randomUUID(),name,kcal,slot}))){delete drafts[ctx.c.id+'-'+ctx.i];try{sessionStorage.setItem('threeDayMealDraft.v1',JSON.stringify(drafts));}catch(e){}render();toast('已添加，热量已合计');}};
   }
-  document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(old?.c.id!==data.activeId||old.future)return;if(transact(()=>{old.d.meals=old.d.meals.filter(m=>m.id!==b.dataset.remove);}))render();});
+  document.querySelectorAll('[data-change]').forEach(b=>b.onclick=()=>{
+     if(!old||old.c.id!==data.activeId||old.future)return;
+     const item=old.d.meals.find(m=>m.id===b.dataset.change);
+     if(!item)return;
+     $('rev-name').value=item.name;$('rev-kcal').value=item.kcal;$('rev-slot').value=item.slot;
+     $('rev-form').onsubmit=e=>{
+       e.preventDefault();
+       const name=$('rev-name').value.trim(),kcal=$('rev-kcal').valueAsNumber,slot=$('rev-slot').value;
+       if(!name||!Number.isFinite(kcal)||kcal<0||kcal>10000)return;
+       if(transact(()=>Object.assign(item,{name,kcal,slot}))){$('rev').close();render();toast('已更新，热量重新合计')}
+     };
+     $('rev-cancel').onclick=()=>$('rev').close();
+     $('rev').showModal();
+   });
+   document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(old?.c.id!==data.activeId||old.future||!confirm('移除这条饮食记录？'))return;if(transact(()=>{old.d.meals=old.d.meals.filter(m=>m.id!==b.dataset.remove);}))render();});
   if($('day-form')){const target=name==='edit'?old:ctx;['weight','day-note','outcome'].forEach(id=>$(id).oninput=()=>saveBody(target));$('day-form').onsubmit=e=>{e.preventDefault();if(saveBody(target)){toast('记录已保存');go(name==='edit'?`record/${target.c.id}/${target.i}`:'today/'+target.i);}};}
   if($('export'))$('export').onclick=()=>{download(JSON.stringify(data,null,2),'三日轻记备份-'+localDate()+'.json');toast('备份已下载');};
   if($('export-raw'))$('export-raw').onclick=()=>download(localStorage.getItem(KEY)||'','三日轻记原始数据-'+localDate()+'.json');

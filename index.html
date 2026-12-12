@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261101-3">
-  <script defer src="./app.js?v=20261101-3"></script>
-  <script defer src="./views.js?v=20261101-3"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261212a">
+  <script defer src="./app.js?v=20261212a"></script>
+  <script defer src="./views.js?v=20261212a"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -27,7 +27,13 @@
       <a href="#about" data-tab="about"><span class="nav-icon">ⓘ</span>说明</a>
     </nav>
   </div>
-  <dialog id="notice"><form method="dialog"><h2 id="notice-title">提示</h2><p id="notice-body"></p><button class="primary" value="ok">知道了</button></form></dialog>
+  <dialog id="rev"><form id="rev-form" class="form-stack">
+     <h2>修改饮食记录</h2>
+     <label>食物或饮品<input id="rev-name" maxlength="60" required></label>
+     <label>热量（大卡）<input type="number" id="rev-kcal" min="0" max="10000" step="0.1" inputmode="decimal" required></label>
+     <label>类别<select id="rev-slot"><option value="dinner">晚餐</option><option value="water">自制水</option><option value="other">其他</option></select></label>
+     <button class="primary">保存修改</button><button type="button" class="secondary" id="rev-cancel">取消</button></form></dialog>
+   <dialog id="notice"><form method="dialog"><h2 id="notice-title">提示</h2><p id="notice-body"></p><button class="primary" value="ok">知道了</button></form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
